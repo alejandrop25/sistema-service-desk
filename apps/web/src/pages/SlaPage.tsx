@@ -1,0 +1,17 @@
+import { useEffect, useState } from 'react';
+import { Clock3, Save } from 'lucide-react';
+import { api, getErrorMessage } from '../lib/api';
+import { Alert, Button, Field, Input, PageTitle, Panel, LoadingState } from '../components/ui';
+
+interface Policy { id: string; priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'; firstResponseMinutes: number; resolutionMinutes: number; }
+const labels = { LOW: 'Baixa', NORMAL: 'Normal', HIGH: 'Alta', URGENT: 'Urgente' };
+const toHours = (minutes: number) => Number((minutes / 60).toFixed(2));
+
+export function SlaPage() {
+  const [items, setItems] = useState<Policy[]>([]); const [loading, setLoading] = useState(true); const [saving, setSaving] = useState(''); const [error, setError] = useState(''); const [success, setSuccess] = useState('');
+  async function load() { setLoading(true); try { setItems((await api.get('/sla-policies')).data.items); } finally { setLoading(false); } }
+  useEffect(() => { void load().catch(() => setError('Não foi possível carregar as políticas de SLA.')); }, []);
+  function change(priority: Policy['priority'], field: 'firstResponseMinutes' | 'resolutionMinutes', value: string) { const hours = Number(value); setItems((current) => current.map((item) => item.priority === priority ? { ...item, [field]: Math.round(hours * 60) } : item)); }
+  async function save(item: Policy) { setSaving(item.priority); setError(''); setSuccess(''); try { await api.put(`/sla-policies/${item.priority}`, { firstResponseMinutes: item.firstResponseMinutes, resolutionMinutes: item.resolutionMinutes }); setSuccess(`Política ${labels[item.priority]} atualizada.`); } catch (err) { setError(getErrorMessage(err)); } finally { setSaving(''); } }
+  return <div><PageTitle title="Políticas de SLA" description="Defina os prazos de primeira resposta e resolução por prioridade." />{error && <div className="mb-4"><Alert>{error}</Alert></div>}{success && <div className="mb-4"><Alert tone="success">{success}</Alert></div>}{loading ? <LoadingState /> : <div className="grid gap-4 xl:grid-cols-2">{items.map((item) => <Panel key={item.priority}><div className="mb-5 flex items-center justify-between"><div><h2 className="font-bold text-ink">Prioridade {labels[item.priority]}</h2><p className="mt-1 text-xs text-muted">Prazos aplicados aos novos chamados</p></div><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Clock3 size={19} /></div></div><div className="grid gap-4 sm:grid-cols-2"><Field label="Primeira resposta (horas)"><Input type="number" min="0.25" step="0.25" value={toHours(item.firstResponseMinutes)} onChange={(e) => change(item.priority, 'firstResponseMinutes', e.target.value)} /></Field><Field label="Resolução (horas)"><Input type="number" min="0.25" step="0.25" value={toHours(item.resolutionMinutes)} onChange={(e) => change(item.priority, 'resolutionMinutes', e.target.value)} /></Field></div><div className="mt-5 flex justify-end"><Button onClick={() => void save(item)} loading={saving === item.priority}><Save size={15} /> Salvar política</Button></div></Panel>)}</div>}<p className="mt-5 rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-xs leading-relaxed text-blue-800">Os prazos são calculados em minutos corridos, contando finais de semana e feriados. As alterações são aplicadas a chamados criados a partir da atualização; chamados existentes preservam seus prazos atuais.</p></div>;
+}

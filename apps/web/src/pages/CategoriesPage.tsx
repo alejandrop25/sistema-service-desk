@@ -1,0 +1,14 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Plus, Tag } from 'lucide-react';
+import { api, getErrorMessage } from '../lib/api';
+import type { Category } from '../types';
+import { Alert, Button, Field, Input, PageTitle, Panel, LoadingState } from '../components/ui';
+
+export function CategoriesPage() {
+  const [items, setItems] = useState<Category[]>([]); const [name, setName] = useState(''); const [description, setDescription] = useState(''); const [showForm, setShowForm] = useState(false); const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
+  async function load() { setLoading(true); try { setItems((await api.get('/categories/admin/all')).data.items); } finally { setLoading(false); } }
+  useEffect(() => { void load().catch(() => setError('Não foi possível carregar as categorias.')); }, []);
+  async function create(event: FormEvent) { event.preventDefault(); setError(''); try { await api.post('/categories', { name, description }); setName(''); setDescription(''); setShowForm(false); await load(); } catch (err) { setError(getErrorMessage(err)); } }
+  async function toggle(item: Category) { setError(''); try { await api.patch(`/categories/${item.id}`, { isActive: !item.isActive }); } catch (err) { setError(getErrorMessage(err)); } await load(); }
+  return <div><PageTitle title="Categorias" description="Organize os chamados por tipo de solicitação." action={<Button onClick={() => setShowForm(!showForm)}><Plus size={17} /> Nova categoria</Button>} />{error && <div className="mb-4"><Alert>{error}</Alert></div>}{showForm && <Panel className="mb-5"><form onSubmit={create} className="grid gap-4 md:grid-cols-[1fr_1.5fr_auto] md:items-end"><Field label="Nome"><Input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} placeholder="Ex.: Telefonia" /></Field><Field label="Descrição"><Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descrição opcional" /></Field><Button type="submit">Salvar categoria</Button></form></Panel>}{loading ? <LoadingState /> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{items.map((item) => <Panel key={item.id}><div className="flex items-start justify-between"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Tag size={19} /></div><span className={`badge ${item.isActive ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-slate-100 text-slate-500 ring-slate-200'}`}>{item.isActive ? 'Ativa' : 'Inativa'}</span></div><h3 className="mt-4 font-bold text-ink">{item.name}</h3><p className="mt-1 min-h-10 text-sm leading-relaxed text-muted">{item.description || 'Sem descrição cadastrada.'}</p><button onClick={() => void toggle(item)} className="mt-4 text-xs font-semibold text-brand-600 hover:text-brand-700">{item.isActive ? 'Desativar categoria' : 'Reativar categoria'}</button></Panel>)}</div>}</div>;
+}
